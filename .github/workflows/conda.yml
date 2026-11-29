@@ -48,6 +48,7 @@ jobs:
           - "py313-pa21"
           - "py314-pa23"
           - "py314-pa24"
+          - "py315-pa26"
     steps:
       - name: Checkout branch
         uses: actions/checkout@v7
@@ -74,6 +75,7 @@ jobs:
           - "py313-pa23"
           - "py314-pa23"
           - "py314-pa24"
+          - "py315-pa26"
     services:
       postgres:
         image: postgres:11
@@ -115,13 +117,14 @@ jobs:
         run: git fetch --prune --unshallow
       - name: Install MS SQL Drivers
         run: |
-          wget -q https://packages.microsoft.com/keys/microsoft.asc -O- | sudo apt-key add -
-          wget -q https://packages.microsoft.com/config/debian/9/prod.list -O- | sudo tee -a /etc/apt/sources.list.d/mssql-release.list
+          source /etc/os-release
+          curl -fsSL "https://packages.microsoft.com/config/ubuntu/${VERSION_ID}/packages-microsoft-prod.deb" \
+            -o "$RUNNER_TEMP/packages-microsoft-prod.deb"
+          sudo dpkg -i "$RUNNER_TEMP/packages-microsoft-prod.deb"
           sudo apt-get update
-          ACCEPT_EULA=Y sudo apt-get install msodbcsql17 mssql-tools
-          ls -l  /opt/microsoft/msodbcsql17/lib64/
-          sudo odbcinst -i -d -f /opt/microsoft/msodbcsql17/etc/odbcinst.ini
-          /opt/mssql-tools/bin/sqlcmd -S localhost -U SA -P 'StrongPassword1' -Q 'CREATE DATABASE test_db' -l 60
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
+          /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U SA -P 'StrongPassword1' -C -b -Q 'CREATE DATABASE test_db' -l 60
       - name: Set up pixi
         uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94
         with:
@@ -137,9 +140,16 @@ jobs:
       - name: Import test
         run: pixi run -e ${{ matrix.environment }} python -c 'import turbodbc'
       - name: Prepare ODBC
-        run: pixi run -e ${{ matrix.environment }} bash -c 'sed -i "s;CONDA_PREFIX;${CONDA_PREFIX};g" odbc_test_linux/odbcinst.ini'
+        run: |
+          mkdir -p "$RUNNER_TEMP/turbodbc-odbc"
+          sed -e 's/^Driver = ODBC Driver 17 for SQL Server$/Driver = ODBC Driver 18 for SQL Server/' \
+            -e '/^\[MSSQL\]/a TrustServerCertificate = Yes' \
+            odbc_test_linux/odbc.ini > "$RUNNER_TEMP/turbodbc-odbc/odbc.ini"
+          pixi run -e ${{ matrix.environment }} bash -c 'sed "s;CONDA_PREFIX;${CONDA_PREFIX};g" odbc_test_linux/odbcinst.ini' \
+            > "$RUNNER_TEMP/turbodbc-odbc/odbcinst.ini"
+          /usr/bin/odbcinst -q -d -n 'ODBC Driver 18 for SQL Server' >> "$RUNNER_TEMP/turbodbc-odbc/odbcinst.ini"
       - name: Build and test
-        run: ODBCSYSINI=$(pwd)/odbc_test_linux pixi run -e ${{ matrix.environment }} pytest
+        run: ODBCSYSINI="$RUNNER_TEMP/turbodbc-odbc" pixi run -e ${{ matrix.environment }} pytest
         env:
           # TURBODBC_TEST_CONFIGURATION_FILES: "tests/query_fixtures_postgresql.json,tests/query_fixtures_mysql.json,tests/query_fixtures_mssql.json"
           TURBODBC_TEST_CONFIGURATION_FILES: "tests/query_fixtures_postgresql.json,tests/query_fixtures_mssql.json"
@@ -156,6 +166,7 @@ jobs:
           - "py313-pa23"
           - "py314-pa23"
           - "py314-pa24"
+          - "py315-pa26"
     steps:
       - name: Checkout branch
         uses: actions/checkout@v7
@@ -199,6 +210,7 @@ jobs:
           - "py313-pa23"
           - "py314-pa23"
           - "py314-pa24"
+          - "py315-pa26"
     steps:
       - name: Create SQL Server
         shell: pwsh
