@@ -32,29 +32,30 @@ To install turbodbc on Linux and OSX using pip, use the following command:
 
     pip install turbodbc
 
-This will trigger a source build that requires compiling C++ code. Please make sure
-the following prerequisites are met:
+This triggers a source build that compiles C++ code. The following native build
+dependencies must be available:
 
-+-----------------------------+-----------------------------+--------------------------+
-| Requirement                 | Linux (``apt-get install``) | OSX (``brew install``)   |
-+=============================+=============================+==========================+
-| C++11 compiler              | G++-4.8 or higher           | clang with OSX 10.9+     |
-+-----------------------------+-----------------------------+--------------------------+
-| Boost library + headers (1) | ``libboost-all-dev``        | ``boost``                |
-+-----------------------------+-----------------------------+--------------------------+
-| ODBC library + headers      | ``unixodbc-dev``            | ``unixodbc``             |
-+-----------------------------+-----------------------------+--------------------------+
-| Python headers              | ``python-dev``              | use ``pyenv`` to install |
-+-----------------------------+-----------------------------+--------------------------+
+* A C++20 compiler.
+* Python 3.11 or later and the Python development headers.
+* The ODBC library and development headers (``unixodbc-dev`` on Debian/Ubuntu).
+* The Boost headers used by the C++ sources, including Boost.Variant and
+  Boost.Date_Time (``libboost-all-dev`` on Debian/Ubuntu).
+* The Apache Arrow C++ development files. Distribution packages may be absent
+  or older than the supported Arrow version; use the Apache Arrow packages or
+  conda-forge when necessary.
+* The simdutf development package. If it is not available from your distribution,
+  build and install it separately so Meson can discover it.
+* ``pkg-config`` and Meson 1.1 or newer.
 
-Please ``pip install numpy`` before installing turbodbc, because turbodbc will search
-for the ``numpy`` Python package at installation/compile time. If NumPy is not installed,
-turbodbc will not compile the :ref:`optional NumPy support <advanced_usage_numpy>` features.
-Similarly, please ``pip install pyarrow`` before installing turbodbc if you would like
-to use the :ref:`optional Apache Arrow support <advanced_usage_arrow>`.
+The ``numpy``, ``pyarrow``, and ``pybind11`` Python packages are also required
+at build time. Normal ``pip install turbodbc`` uses build isolation and installs
+the versions declared in ``pyproject.toml`` automatically. If you install with
+``--no-build-isolation``, install those build requirements yourself first.
 
-(1) The minimum viable Boost setup requires the libraries ``variant``, ``optional``,
-``datetime``, and ``locale``.
+The compiled NumPy and Arrow integrations are part of the source build. See
+:ref:`advanced_usage_numpy` and :ref:`advanced_usage_arrow` for using them after
+installation. Using the conda-forge package is usually simpler because it
+provides Arrow, simdutf, ODBC, and the other native dependencies together.
 
 
 Windows
